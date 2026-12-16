@@ -185,22 +185,30 @@ function petals() {
   host.appendChild(frag);
 }
 
-/* ---------- music (never autoplays) ---------- */
+/* ---------- music (tries to autoplay; browsers that block it start on the first tap/scroll/key) ---------- */
 function music() {
   if (!CONFIG.music) return;
-  const btn = $('[data-music]'), audio = new Audio();
-  audio.preload = 'none'; audio.loop = true; audio.src = CONFIG.music;
+  const btn = $('[data-music]'), audio = new Audio(CONFIG.music);
+  audio.loop = true; audio.preload = 'auto';
   btn.hidden = false;
   const set = on => {
     btn.classList.toggle('playing', on);
     btn.setAttribute('aria-pressed', String(on));
     btn.setAttribute('aria-label', on ? 'Pause music' : 'Play music');
   };
-  btn.addEventListener('click', () => {
-    if (audio.paused) audio.play().then(() => set(true)).catch(() => set(false));
-    else { audio.pause(); set(false); }
-  });
-  audio.addEventListener('ended', () => set(false));
+  audio.addEventListener('play', () => set(true));
+  audio.addEventListener('pause', () => set(false));
+
+  const evs = ['pointerdown', 'touchend', 'keydown', 'wheel'];
+  const unlock = e => {
+    if (e.target && btn.contains(e.target)) return cleanup();   // the button handles itself
+    audio.play().then(cleanup).catch(() => {});
+  };
+  const cleanup = () => evs.forEach(n => removeEventListener(n, unlock, true));
+  evs.forEach(n => addEventListener(n, unlock, { capture: true, passive: true }));
+
+  btn.addEventListener('click', () => { audio.paused ? audio.play().catch(() => {}) : audio.pause(); });
+  audio.play().then(cleanup).catch(() => {});                   // attempt on load
 }
 
 /* ---------- init ---------- */
